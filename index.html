@@ -1,0 +1,1818 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>행운의 복권방 책상 - 다중 스피또 복권 긁기</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Font Awesome 아이콘 -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <!-- Canvas Confetti (당첨 폭죽 효과) -->
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.2/dist/confetti.browser.min.js"></script>
+    <!-- Google Fonts: Black Han Sans & Noto Sans KR -->
+    <link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Noto Sans KR', sans-serif;
+            background-color: #1c1917;
+            user-select: none;
+            -webkit-user-select: none;
+            overflow-x: hidden;
+        }
+
+        /* 책상 위 가죽 데스크 매트 -> 자유로운 다중 복권 배치 보드 */
+        .desk-board {
+            position: relative;
+            background: linear-gradient(145deg, rgba(15, 23, 42, 0.72) 0%, rgba(15, 23, 42, 0.88) 100%);
+            box-shadow:
+                0 18px 35px rgba(0, 0, 0, 0.45),
+                inset 0 1px 1px rgba(255, 255, 255, 0.12);
+            border: 2px solid rgba(180, 120, 70, 0.35);
+            overflow: hidden;
+        }
+
+        /* 책상 위 개별 복권 티켓 카드 (절대 좌표 & 드래그 이동) */
+        .desk-ticket {
+            position: absolute;
+            width: 270px;
+            border-radius: 1rem;
+            background: #ffffff;
+            box-shadow: 0 16px 28px -6px rgba(0, 0, 0, 0.5), 0 6px 12px -3px rgba(0, 0, 0, 0.3);
+            transition: box-shadow 0.2s ease, transform 0.15s ease;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        @media (min-width: 640px) {
+            .desk-ticket {
+                width: 300px;
+            }
+        }
+
+        .desk-ticket.is-dragging {
+            box-shadow: 0 28px 45px -8px rgba(0, 0, 0, 0.7), 0 12px 20px -4px rgba(0, 0, 0, 0.45);
+            transform: scale(1.025) rotate(0deg) !important;
+            cursor: grabbing;
+        }
+
+        .ticket-drag-handle {
+            cursor: grab;
+            touch-action: none;
+        }
+        .ticket-drag-handle:active {
+            cursor: grabbing;
+        }
+
+        /* 스크래치 영역 캔버스 스타일 */
+        .scratch-canvas {
+            touch-action: none;
+            cursor: none;
+        }
+
+        .scratch-canvas.revealing {
+            transition: opacity 0.55s ease-out;
+        }
+
+        .font-display {
+            font-family: 'Black Han Sans', sans-serif;
+            letter-spacing: 0.03em;
+        }
+
+        /* 따뜻한 원목 책상 표면 질감 */
+        .wood-desk {
+            background-color: #7c4d2b;
+            background-image:
+                radial-gradient(circle at 50% 35%, rgba(255, 224, 178, 0.16) 0%, rgba(38, 20, 9, 0.55) 100%),
+                repeating-linear-gradient(
+                    90deg,
+                    rgba(58, 32, 16, 0.14) 0px,
+                    rgba(58, 32, 16, 0.14) 2px,
+                    transparent 2px,
+                    transparent 18px,
+                    rgba(161, 102, 58, 0.12) 18px,
+                    rgba(161, 102, 58, 0.12) 34px
+                );
+            box-shadow: inset 0 0 60px rgba(24, 12, 5, 0.65);
+        }
+
+        /* 책상 위 가죽 데스크 매트 */
+        .desk-mat {
+            background: linear-gradient(145deg, #1e293b 0%, #0f172a 100%);
+            box-shadow:
+                0 18px 35px rgba(0, 0, 0, 0.45),
+                inset 0 1px 1px rgba(255, 255, 255, 0.15);
+            border: 2px solid #334155;
+        }
+
+        /* 복권 티켓 카드 */
+        .ticket-card {
+            position: relative;
+            box-shadow: 0 22px 32px -8px rgba(0, 0, 0, 0.45), 0 8px 14px -4px rgba(0, 0, 0, 0.25);
+            transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+
+        /* 스크래치 영역 캔버스 스타일 */
+        #scratch-canvas {
+            touch-action: none;
+            cursor: none;
+        }
+
+        #scratch-canvas.revealing {
+            transition: opacity 0.6s ease-out;
+        }
+
+        /* 커스텀 황금 동전 커서 */
+        #coin-cursor {
+            pointer-events: none;
+            position: fixed;
+            width: 46px;
+            height: 46px;
+            border-radius: 50%;
+            background: radial-gradient(circle at 30% 30%, #fef08a, #eab308 60%, #a16207 100%);
+            border: 3px solid #fef9c3;
+            box-shadow: 0 8px 16px rgba(0,0,0,0.45), inset 0 0 6px rgba(161, 98, 7, 0.85);
+            transform: translate(-50%, -50%) rotate(-15deg);
+            z-index: 9999;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            font-weight: 900;
+            color: #854d0e;
+            font-size: 14px;
+            transition: transform 0.05s ease-out;
+        }
+
+        #coin-cursor.scratching {
+            transform: translate(-50%, -50%) scale(0.9) rotate(-25deg);
+            box-shadow: 0 2px 6px rgba(0,0,0,0.5);
+        }
+
+        /* 당첨 하이라이트 애니메이션 */
+        @keyframes pulse-win {
+            0%, 100% { transform: scale(1); background-color: rgba(254, 240, 138, 0.95); }
+            50% { transform: scale(1.04); background-color: rgba(253, 224, 71, 1); }
+        }
+
+        .win-cell-highlight {
+            animation: pulse-win 1s infinite ease-in-out;
+            border: 2px solid #eab308 !important;
+            box-shadow: 0 0 12px rgba(234, 179, 8, 0.65);
+        }
+
+        /* 은박지 파티클 캔버스 */
+        #particle-canvas {
+            pointer-events: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            z-index: 9998;
+        }
+
+        /* 판매점 진열대 카드 효과 */
+        .shop-ticket-btn {
+            transition: all 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+        .shop-ticket-btn:hover {
+            transform: translateY(-2px);
+        }
+        .shop-ticket-btn:active {
+            transform: scale(0.98);
+        }
+
+        /* 커스텀 스크롤바 */
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: rgba(15, 23, 42, 0.3);
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #475569;
+            border-radius: 3px;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col text-slate-800">
+
+    <!-- 커스텀 동전 커서 & 파티클 캔버스 -->
+    <div id="coin-cursor">500</div>
+    <canvas id="particle-canvas"></canvas>
+
+    <!-- [스피드런 시작 안내 모달] -->
+    <div id="start-modal" class="fixed inset-0 z-50 bg-stone-950/85 backdrop-blur-md flex items-center justify-center p-4">
+        <div class="bg-slate-900 border-2 border-amber-500/60 rounded-3xl max-w-md w-full p-6 sm:p-8 text-center shadow-2xl text-white">
+            <div class="w-16 h-16 rounded-2xl bg-gradient-to-br from-amber-400 to-orange-600 flex items-center justify-center text-stone-950 text-3xl mx-auto mb-4 shadow-lg">
+                ⏱️
+            </div>
+            <h2 class="font-display text-2xl sm:text-3xl text-amber-300 tracking-wide mb-2">행운의 스피또 복권</h2>
+            <p class="text-xs font-bold text-amber-400/90 uppercase tracking-widest mb-4">100만원 스피드런 챌린지</p>
+            <div class="bg-slate-800/90 border border-slate-700 rounded-2xl p-4 text-sm text-slate-200 leading-relaxed mb-6">
+                초기 자본 <strong class="text-amber-300">10,000원</strong>으로 시작해<br>
+                <strong class="text-emerald-400">최대한 적은 복권</strong>과 <strong class="text-sky-400">최단 시간</strong>으로<br>
+                목표 금액 <strong class="text-yellow-300 text-base">1,000,000원</strong>을 모아보세요!
+            </div>
+            <button onclick="startSpeedrunGame()" class="w-full py-3.5 px-6 rounded-2xl bg-gradient-to-r from-amber-400 to-orange-500 hover:from-amber-300 hover:to-orange-400 text-stone-950 font-display text-xl shadow-xl transition transform hover:scale-[1.02] active:scale-[0.98]">
+                🚀 스피드런 시작하기!
+            </button>
+        </div>
+    </div>
+
+    <!-- [100만원 달성 클리어 결과 모달] -->
+    <div id="clear-modal" class="hidden fixed inset-0 z-50 bg-stone-950/85 backdrop-blur-md flex items-center justify-center p-4">
+        <div class="bg-slate-900 border-2 border-yellow-400 rounded-3xl max-w-md w-full p-6 sm:p-8 text-center shadow-2xl text-white">
+            <div class="text-5xl mb-3">🏆</div>
+            <h2 class="font-display text-2xl sm:text-3xl text-yellow-300 tracking-wide mb-1">100만원 달성 성공!</h2>
+            <p class="text-xs text-slate-400 mb-5">축하합니다! 목표 금액을 달성했습니다.</p>
+
+            <div class="grid grid-cols-2 gap-3 mb-5">
+                <div class="bg-slate-800/90 border border-sky-500/40 rounded-2xl p-3.5">
+                    <span class="text-xs text-sky-300 block mb-1">⏱️ 걸린 시간</span>
+                    <span id="clear-time-result" class="font-display text-xl sm:text-2xl text-white">00:00.00</span>
+                </div>
+                <div class="bg-slate-800/90 border border-emerald-500/40 rounded-2xl p-3.5">
+                    <span class="text-xs text-emerald-300 block mb-1">🎫 깐 복권 개수</span>
+                    <span id="clear-tickets-result" class="font-display text-xl sm:text-2xl text-white">0장</span>
+                </div>
+            </div>
+
+            <div class="bg-amber-950/50 border border-amber-500/40 rounded-xl py-2.5 px-4 mb-6 text-xs text-amber-200 flex items-center justify-between">
+                <span>최종 보유 금액</span>
+                <strong id="clear-balance-result" class="text-amber-300 text-sm">1,000,000원</strong>
+            </div>
+
+            <button onclick="resetSpeedrunGame()" class="w-full py-3.5 px-6 rounded-2xl bg-gradient-to-r from-emerald-400 to-teal-500 hover:from-emerald-300 hover:to-teal-400 text-slate-950 font-display text-lg shadow-xl transition transform hover:scale-[1.02] active:scale-[0.98]">
+                🔄 새 기록 도전하기
+            </button>
+        </div>
+    </div>
+
+    <!-- [파산(0원) 실패 모달] -->
+    <div id="gameover-modal" class="hidden fixed inset-0 z-50 bg-stone-950/85 backdrop-blur-md flex items-center justify-center p-4">
+        <div class="bg-slate-900 border-2 border-rose-500 rounded-3xl max-w-md w-full p-6 sm:p-8 text-center shadow-2xl text-white">
+            <div class="text-5xl mb-3">💸</div>
+            <h2 class="font-display text-2xl sm:text-3xl text-rose-400 tracking-wide mb-1">파산! 도전 실패</h2>
+            <p class="text-xs text-slate-400 mb-5">보유 금액이 0원이 되어 더 이상 복권을 살 수 없습니다.</p>
+
+            <div class="grid grid-cols-2 gap-3 mb-6">
+                <div class="bg-slate-800/90 border border-slate-700 rounded-2xl p-3.5">
+                    <span class="text-xs text-slate-400 block mb-1">⏱️ 버틴 시간</span>
+                    <span id="gameover-time-result" class="font-display text-xl sm:text-2xl text-white">00:00.00</span>
+                </div>
+                <div class="bg-slate-800/90 border border-slate-700 rounded-2xl p-3.5">
+                    <span class="text-xs text-slate-400 block mb-1">🎫 깐 복권 개수</span>
+                    <span id="gameover-tickets-result" class="font-display text-xl sm:text-2xl text-white">0장</span>
+                </div>
+            </div>
+
+            <button onclick="resetSpeedrunGame()" class="w-full py-3.5 px-6 rounded-2xl bg-gradient-to-r from-rose-500 to-orange-500 hover:from-rose-400 hover:to-orange-400 text-white font-display text-lg shadow-xl transition transform hover:scale-[1.02] active:scale-[0.98]">
+                🔄 처음부터 다시 시작하기
+            </button>
+        </div>
+    </div>
+
+    <!-- 상단 헤더 & 지갑 정보 -->
+    <header class="w-full bg-stone-900/95 backdrop-blur-md border-b border-amber-900/50 sticky top-0 z-40 shadow-lg text-white">
+        <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-400 to-orange-600 flex items-center justify-center text-stone-950 shadow-md">
+                    <i class="fa-solid fa-store text-lg"></i>
+                </div>
+                <div>
+                    <h1 class="font-display text-xl sm:text-2xl text-amber-300 leading-none tracking-wide">행운의 스피또 복권</h1>
+                    <span class="text-[11px] font-medium text-stone-400">적은 복권으로 최대한 빨리 1,000,000원 모으기!</span>
+                </div>
+            </div>
+
+            <!-- 스피드런 실시간 스톱워치 & 깐 복권 수 & 지갑 -->
+            <div class="flex flex-wrap items-center gap-2 sm:gap-2.5">
+                <div class="bg-slate-800/90 border border-sky-500/40 text-white px-3 py-1.5 rounded-full flex items-center gap-1.5 shadow-inner" title="경과 시간">
+                    <i class="fa-solid fa-stopwatch text-sky-400 text-xs"></i>
+                    <span id="speedrun-timer" class="font-mono font-bold text-xs sm:text-sm text-sky-300">00:00.00</span>
+                </div>
+
+                <div class="bg-slate-800/90 border border-emerald-500/40 text-white px-3 py-1.5 rounded-full flex items-center gap-1.5 shadow-inner" title="지금까지 깐 복권 수">
+                    <i class="fa-solid fa-ticket text-emerald-400 text-xs"></i>
+                    <span id="scratched-count-display" class="font-bold text-xs sm:text-sm text-emerald-300">0장</span>
+                </div>
+
+                <div class="bg-stone-800 border border-amber-500/40 text-white px-3.5 py-1.5 rounded-full flex items-center gap-2 shadow-inner">
+                    <i class="fa-solid fa-wallet text-amber-400"></i>
+                    <span id="balance-display" class="font-bold text-sm sm:text-base text-amber-300 tracking-tight">10,000원</span>
+                    <span class="text-[11px] text-stone-400 hidden md:inline">/ 100만원</span>
+                </div>
+
+                <button onclick="resetSpeedrunGame()" class="w-9 h-9 rounded-full bg-stone-800 hover:bg-stone-700 border border-stone-700 text-stone-300 hover:text-white flex items-center justify-center transition" title="스피드런 처음부터 다시 시작">
+                    <i class="fa-solid fa-rotate-right text-xs"></i>
+                </button>
+
+                <button id="sound-toggle" onclick="toggleSound()" class="w-9 h-9 rounded-full bg-stone-800 hover:bg-stone-700 border border-stone-700 text-amber-200 flex items-center justify-center transition" title="효과음 켜기/끄기">
+                    <i id="sound-icon" class="fa-solid fa-volume-high"></i>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- 알림 토스트 메시지 영역 -->
+    <div id="toast-container" class="fixed top-20 left-1/2 transform -translate-x-1/2 z-50 pointer-events-none flex flex-col items-center gap-2 w-full max-w-sm px-4"></div>
+
+    <!-- 메인 워크스페이스: 왼쪽 책상(8컬럼) + 오른쪽 복권 판매점 창(4컬럼) -->
+    <main class="flex-1 w-full max-w-[1440px] mx-auto p-3 sm:p-5 grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+
+        <!-- =========================================================
+             왼쪽 영역: 원목 책상 (여러 장의 복권을 펼쳐놓고 이동/긁기)
+             ========================================================= -->
+        <section class="lg:col-span-8 wood-desk rounded-3xl p-3 sm:p-5 border-4 border-amber-950/80 shadow-2xl relative flex flex-col justify-between min-h-[640px] sm:min-h-[700px]">
+            
+            <!-- 책상 상단 컨트롤 바 -->
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                <div class="flex items-center gap-2">
+                    <div class="inline-flex items-center gap-2 bg-amber-950/75 backdrop-blur-sm text-amber-200 px-3.5 py-1.5 rounded-full text-xs font-bold border border-amber-700/40 shadow">
+                        <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                        <span>책상 위 복권: <strong id="desk-count-badge" class="text-amber-300">0장</strong></span>
+                    </div>
+                    <span class="hidden sm:inline-block text-[11px] text-amber-100/80 bg-black/25 px-3 py-1 rounded-full">
+                        ✋ 복권 상단 바를 드래그해 위치 이동
+                    </span>
+                </div>
+
+                <!-- 책상 일괄 정리 버튼들 -->
+                <div class="flex items-center gap-1.5 sm:gap-2">
+                    <button onclick="arrangeTicketsNicely()" class="bg-amber-950/80 hover:bg-amber-900 text-amber-200 border border-amber-600/40 text-xs font-bold px-3 py-1.5 rounded-xl shadow transition flex items-center gap-1.5" title="책상 위 복권을 가지런히 정렬">
+                        <i class="fa-solid fa-table-cells-large text-amber-400"></i>
+                        <span>가지런히 정렬</span>
+                    </button>
+                    <button onclick="revealAllTicketsOnDesk()" class="bg-amber-500 hover:bg-amber-400 text-stone-950 text-xs font-extrabold px-3 py-1.5 rounded-xl shadow transition flex items-center gap-1.5" title="책상 위 모든 복권 한 번에 긁기">
+                        <i class="fa-solid fa-wand-magic-sparkles"></i>
+                        <span>전체 다 긁기</span>
+                    </button>
+                    <button onclick="clearRevealedTickets()" class="bg-stone-900/90 hover:bg-stone-800 text-slate-200 border border-slate-600/50 text-xs font-bold px-3 py-1.5 rounded-xl shadow transition flex items-center gap-1.5" title="확인 완료된 복권만 치우기">
+                        <i class="fa-solid fa-broom text-emerald-400"></i>
+                        <span>다 깐 복권 치우기</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- 책상 중앙 자유 배치 보드 -->
+            <div id="desk-board" class="desk-board rounded-2xl flex-1 w-full min-h-[540px]">
+                <!-- 동적으로 생성되는 여러 장의 복권 카드들이 이 안에 배치됨 -->
+            </div>
+        </section>
+
+        <!-- =========================================================
+             오른쪽 창: 복권 판매점 & 통계/기록 창 (4컬럼)
+             ========================================================= -->
+        <aside class="lg:col-span-4 bg-slate-900 text-white rounded-3xl border border-slate-700/80 shadow-2xl flex flex-col overflow-hidden">
+            
+            <!-- 오른쪽 창 상단 탭 전환 (복권 판매점 / 통계 및 기록) -->
+            <div class="grid grid-cols-2 bg-slate-950 p-1.5 border-b border-slate-800">
+                <button onclick="switchRightTab('shop')" id="right-tab-shop" class="py-2.5 px-3 rounded-xl font-bold text-xs sm:text-sm flex items-center justify-center gap-2 bg-amber-500 text-slate-950 shadow transition">
+                    <i class="fa-solid fa-shop"></i>
+                    <span>복권 판매점</span>
+                </button>
+                <button onclick="switchRightTab('records')" id="right-tab-records" class="py-2.5 px-3 rounded-xl font-bold text-xs sm:text-sm flex items-center justify-center gap-2 text-slate-400 hover:text-white transition">
+                    <i class="fa-solid fa-chart-simple"></i>
+                    <span>당첨 기록 & 통계</span>
+                </button>
+            </div>
+
+            <!-- [탭 1] 복권 판매점 진열대 창 -->
+            <div id="panel-shop" class="p-4 sm:p-5 flex-1 flex flex-col justify-between gap-4 overflow-y-auto">
+                <div>
+                    <div class="mb-3">
+                        <h2 class="font-display text-lg sm:text-xl text-amber-300 flex items-center gap-2">
+                            <span>🏪 즉석 복권 판매대</span>
+                        </h2>
+                        <p class="text-xs text-slate-400">1장씩 또는 3장·5장 묶음으로 사서 책상에 펼쳐보세요!</p>
+                    </div>
+
+                    <!-- 복권 상품 리스트 (3종 - 1장 / 3장 / 5장 구매 버튼 지원) -->
+                    <div class="space-y-3">
+                        <!-- 상품 1: 네잎클로버 -->
+                        <div class="shop-ticket-btn bg-gradient-to-r from-emerald-900/70 to-teal-900/50 border border-emerald-500/40 rounded-2xl p-3.5 shadow-md">
+                            <div class="flex items-center gap-3">
+                                <div class="w-11 h-11 rounded-xl bg-emerald-500/20 border border-emerald-400/30 flex items-center justify-center text-2xl shrink-0">
+                                    🍀
+                                </div>
+                                <div class="flex-1">
+                                    <div class="flex items-center justify-between">
+                                        <span class="font-bold text-white text-sm">행운의 네잎클로버</span>
+                                        <span class="text-xs text-emerald-300 font-extrabold">1,000원</span>
+                                    </div>
+                                    <p class="text-[11px] text-slate-300 mt-0.5">같은 그림 3개 • 최고 <strong class="text-yellow-300">50,000원</strong></p>
+                                </div>
+                            </div>
+                            <div class="mt-3 pt-2.5 border-t border-emerald-500/20 grid grid-cols-3 gap-1.5">
+                                <button onclick="buyTicketsToDesk('clover', 1)" class="bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs py-1.5 rounded-lg shadow transition">
+                                    + 1장 사기
+                                </button>
+                                <button onclick="buyTicketsToDesk('clover', 3)" class="bg-emerald-600/80 hover:bg-emerald-500 text-white font-bold text-xs py-1.5 rounded-lg border border-emerald-400/40 transition">
+                                    + 3장 (3천)
+                                </button>
+                                <button onclick="buyTicketsToDesk('clover', 5)" class="bg-emerald-700/80 hover:bg-emerald-600 text-white font-bold text-xs py-1.5 rounded-lg border border-emerald-400/40 transition">
+                                    + 5장 (5천)
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- 상품 2: 황금돼지 -->
+                        <div class="shop-ticket-btn bg-gradient-to-r from-amber-900/70 to-orange-900/50 border border-amber-500/40 rounded-2xl p-3.5 shadow-md">
+                            <div class="flex items-center gap-3">
+                                <div class="w-11 h-11 rounded-xl bg-amber-500/20 border border-amber-400/30 flex items-center justify-center text-2xl shrink-0">
+                                    🐷
+                                </div>
+                                <div class="flex-1">
+                                    <div class="flex items-center justify-between">
+                                        <span class="font-bold text-white text-sm">황금돼지 복권</span>
+                                        <span class="text-xs text-amber-300 font-extrabold">5,000원</span>
+                                    </div>
+                                    <p class="text-[11px] text-slate-300 mt-0.5">행운의 숫자 매칭 • 최고 <strong class="text-yellow-300">200,000원</strong></p>
+                                </div>
+                            </div>
+                            <div class="mt-3 pt-2.5 border-t border-amber-500/20 grid grid-cols-3 gap-1.5">
+                                <button onclick="buyTicketsToDesk('pig', 1)" class="bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-xs py-1.5 rounded-lg shadow transition">
+                                    + 1장 사기
+                                </button>
+                                <button onclick="buyTicketsToDesk('pig', 3)" class="bg-amber-600/80 hover:bg-amber-500 text-white font-bold text-xs py-1.5 rounded-lg border border-amber-400/40 transition">
+                                    + 3장 (1.5만)
+                                </button>
+                                <button onclick="buyTicketsToDesk('pig', 5)" class="bg-amber-700/80 hover:bg-amber-600 text-white font-bold text-xs py-1.5 rounded-lg border border-amber-400/40 transition">
+                                    + 5장 (2.5만)
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- 상품 3: 슈퍼 잭팟 777 -->
+                        <div class="shop-ticket-btn bg-gradient-to-r from-purple-900/70 to-pink-900/50 border border-purple-500/40 rounded-2xl p-3.5 shadow-md">
+                            <div class="flex items-center gap-3">
+                                <div class="w-11 h-11 rounded-xl bg-purple-500/20 border border-purple-400/30 flex items-center justify-center text-2xl shrink-0">
+                                    🎰
+                                </div>
+                                <div class="flex-1">
+                                    <div class="flex items-center justify-between">
+                                        <span class="font-bold text-white text-sm">슈퍼 잭팟 777</span>
+                                        <span class="text-xs text-purple-300 font-extrabold">30,000원</span>
+                                    </div>
+                                    <p class="text-[11px] text-slate-300 mt-0.5">가로 1줄 일치 • 최고 <strong class="text-yellow-300">1,000,000원</strong></p>
+                                </div>
+                            </div>
+                            <div class="mt-3 pt-2.5 border-t border-purple-500/20 grid grid-cols-3 gap-1.5">
+                                <button onclick="buyTicketsToDesk('jackpot', 1)" class="bg-gradient-to-r from-purple-500 to-pink-500 hover:from-purple-400 hover:to-pink-400 text-white font-extrabold text-xs py-1.5 rounded-lg shadow transition">
+                                    + 1장 사기
+                                </button>
+                                <button onclick="buyTicketsToDesk('jackpot', 3)" class="bg-purple-700/80 hover:bg-purple-600 text-white font-bold text-xs py-1.5 rounded-lg border border-purple-400/40 transition">
+                                    + 3장 (9만)
+                                </button>
+                                <button onclick="buyTicketsToDesk('jackpot', 5)" class="bg-purple-800/80 hover:bg-purple-700 text-white font-bold text-xs py-1.5 rounded-lg border border-purple-400/40 transition">
+                                    + 5장 (15만)
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 선택된/최근 구매 복권 배당표 안내 -->
+                <div class="bg-slate-800/80 rounded-2xl p-3.5 border border-slate-700/80">
+                    <div class="flex items-center justify-between mb-2">
+                        <span class="text-xs font-bold text-amber-300 flex items-center gap-1.5">
+                            <i class="fa-solid fa-trophy"></i> 당첨금 배당표
+                        </span>
+                        <span id="paytable-title" class="text-[11px] text-slate-400">행운의 네잎클로버</span>
+                    </div>
+                    <div id="paytable-list" class="grid grid-cols-2 gap-1.5 text-xs">
+                        <!-- JS 동적 생성 -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- [탭 2] 당첨 통계 및 최근 히스토리 창 -->
+            <div id="panel-records" class="hidden p-4 sm:p-5 flex-1 flex flex-col gap-4 overflow-y-auto">
+                <!-- 통계 요약 -->
+                <div class="bg-slate-800/80 rounded-2xl p-4 border border-slate-700">
+                    <h3 class="font-bold text-amber-300 text-sm mb-3 flex items-center gap-2">
+                        <i class="fa-solid fa-chart-pie"></i> 나의 복권 구매 통계
+                    </h3>
+                    <div class="grid grid-cols-3 gap-2 text-center">
+                        <div class="bg-slate-900/90 p-2.5 rounded-xl border border-slate-700/70">
+                            <span class="text-[11px] text-slate-400 block">총 구매</span>
+                            <span id="stat-count" class="font-bold text-base text-white">0회</span>
+                        </div>
+                        <div class="bg-slate-900/90 p-2.5 rounded-xl border border-slate-700/70">
+                            <span class="text-[11px] text-slate-400 block">당첨 확률</span>
+                            <span id="stat-winrate" class="font-bold text-base text-emerald-400">0%</span>
+                        </div>
+                        <div class="bg-amber-950/50 p-2.5 rounded-xl border border-amber-500/30">
+                            <span class="text-[11px] text-amber-300 block">최고 당첨</span>
+                            <span id="stat-maxwin" class="font-bold text-base text-amber-400">0원</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 최근 긁은 복권 내역 -->
+                <div class="bg-slate-800/80 rounded-2xl p-4 border border-slate-700 flex-1 flex flex-col">
+                    <div class="flex items-center justify-between mb-3">
+                        <h3 class="font-bold text-white text-sm flex items-center gap-2">
+                            <i class="fa-solid fa-receipt text-slate-400"></i> 최근 긁은 복권 영수증
+                        </h3>
+                        <button onclick="clearHistory()" class="text-xs text-slate-400 hover:text-rose-400 transition">기록 삭제</button>
+                    </div>
+                    <div id="history-list" class="space-y-2 max-h-80 overflow-y-auto pr-1">
+                        <div class="text-center py-10 text-slate-400 text-xs">
+                            아직 긁은 복권 기록이 없습니다.<br>판매점에서 복권을 사서 긁어보세요!
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+        </aside>
+    </main>
+
+    <script>
+        /**
+         * ==========================================
+         * 1. 사운드 매니저 (Web Audio API 합성음)
+         * ==========================================
+         */
+        class SoundManager {
+            constructor() {
+                this.ctx = null;
+                this.muted = false;
+                this.lastScratchTime = 0;
+            }
+
+            init() {
+                if (!this.ctx) {
+                    const AudioContext = window.AudioContext || window.webkitAudioContext;
+                    this.ctx = new AudioContext();
+                }
+                if (this.ctx.state === 'suspended') {
+                    this.ctx.resume();
+                }
+            }
+
+            playScratch() {
+                if (this.muted) return;
+                this.init();
+
+                const now = this.ctx.currentTime;
+                if (now - this.lastScratchTime < 0.045) return;
+                this.lastScratchTime = now;
+
+                const duration = 0.055;
+                const bufferSize = this.ctx.sampleRate * duration;
+                const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+                const data = buffer.getChannelData(0);
+
+                for (let i = 0; i < bufferSize; i++) {
+                    data[i] = Math.random() * 2 - 1;
+                }
+
+                const noise = this.ctx.createBufferSource();
+                noise.buffer = buffer;
+
+                const filter = this.ctx.createBiquadFilter();
+                filter.type = 'bandpass';
+                filter.frequency.setValueAtTime(2400 + Math.random() * 800, now);
+                filter.Q.setValueAtTime(2.5, now);
+
+                const gain = this.ctx.createGain();
+                gain.gain.setValueAtTime(0.15, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + duration);
+
+                noise.connect(filter);
+                filter.connect(gain);
+                gain.connect(this.ctx.destination);
+
+                noise.start(now);
+                noise.stop(now + duration);
+            }
+
+            playBuy() {
+                if (this.muted) return;
+                this.init();
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(523.25, now);
+                osc.frequency.setValueAtTime(659.25, now + 0.07);
+
+                gain.gain.setValueAtTime(0.15, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.2);
+
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.2);
+            }
+
+            playWin(isJackpot = false) {
+                if (this.muted) return;
+                this.init();
+                const now = this.ctx.currentTime;
+                const notes = isJackpot 
+                    ? [523.25, 659.25, 783.99, 1046.50, 783.99, 1046.50] 
+                    : [523.25, 659.25, 783.99, 1046.50];
+
+                notes.forEach((freq, idx) => {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'triangle';
+                    const startTime = now + idx * 0.1;
+                    const dur = idx === notes.length - 1 ? 0.45 : 0.12;
+
+                    osc.frequency.setValueAtTime(freq, startTime);
+                    gain.gain.setValueAtTime(0.22, startTime);
+                    gain.gain.exponentialRampToValueAtTime(0.01, startTime + dur);
+
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(startTime);
+                    osc.stop(startTime + dur);
+                });
+            }
+
+            playLose() {
+                if (this.muted) return;
+                this.init();
+                const now = this.ctx.currentTime;
+                const notes = [349.23, 311.13];
+
+                notes.forEach((freq, idx) => {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'sawtooth';
+                    const startTime = now + idx * 0.16;
+
+                    osc.frequency.setValueAtTime(freq, startTime);
+                    gain.gain.setValueAtTime(0.1, startTime);
+                    gain.gain.exponentialRampToValueAtTime(0.01, startTime + 0.22);
+
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(startTime);
+                    osc.stop(startTime + 0.22);
+                });
+            }
+        }
+
+        const sound = new SoundManager();
+
+        /**
+         * ==========================================
+         * 2. 은박지 가루 파티클 시스템
+         * ==========================================
+         */
+        const pCanvas = document.getElementById('particle-canvas');
+        const pCtx = pCanvas.getContext('2d');
+        let particles = [];
+
+        function resizeParticleCanvas() {
+            pCanvas.width = window.innerWidth;
+            pCanvas.height = window.innerHeight;
+        }
+        window.addEventListener('resize', resizeParticleCanvas);
+        resizeParticleCanvas();
+
+        function spawnFoilParticles(clientX, clientY) {
+            const colors = ['#94a3b8', '#cbd5e1', '#64748b', '#e2e8f0', '#475569'];
+            for (let i = 0; i < 4; i++) {
+                particles.push({
+                    x: clientX + (Math.random() - 0.5) * 20,
+                    y: clientY + (Math.random() - 0.5) * 20,
+                    vx: (Math.random() - 0.5) * 4,
+                    vy: (Math.random() - 0.8) * 4,
+                    size: Math.random() * 4 + 2,
+                    color: colors[Math.floor(Math.random() * colors.length)],
+                    alpha: 1,
+                    rotation: Math.random() * Math.PI * 2,
+                    vRot: (Math.random() - 0.5) * 0.3
+                });
+            }
+        }
+
+        function updateParticles() {
+            pCtx.clearRect(0, 0, pCanvas.width, pCanvas.height);
+            for (let i = particles.length - 1; i >= 0; i--) {
+                const p = particles[i];
+                p.x += p.vx;
+                p.y += p.vy;
+                p.vy += 0.25;
+                p.alpha -= 0.03;
+                p.rotation += p.vRot;
+
+                if (p.alpha <= 0) {
+                    particles.splice(i, 1);
+                    continue;
+                }
+
+                pCtx.save();
+                pCtx.globalAlpha = p.alpha;
+                pCtx.translate(p.x, p.y);
+                pCtx.rotate(p.rotation);
+                pCtx.fillStyle = p.color;
+                pCtx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * 0.7);
+                pCtx.restore();
+            }
+            requestAnimationFrame(updateParticles);
+        }
+        updateParticles();
+
+        /**
+         * ==========================================
+         * 3. 복권 테마 및 게임 로직 데이터
+         * ==========================================
+         */
+        const TICKET_CONFIGS = {
+            clover: {
+                id: 'clover',
+                name: '행운의 네잎클로버',
+                price: 1000,
+                maxPrize: 50000,
+                mode: 'match3',
+                ruleText: '같은 그림 3개가 나오면 해당 당첨금을 드립니다!',
+                themeBorder: 'border-emerald-500',
+                headerGradient: 'from-emerald-600 via-teal-500 to-emerald-600',
+                symbols: ['🍀', '💎', '👑', '🔔', '🌟', '🍒', '🌈', '🎁'],
+                prizes: [
+                    { rank: '1등', amount: 50000, weight: 2 },
+                    { rank: '2등', amount: 10000, weight: 6 },
+                    { rank: '3등', amount: 5000, weight: 14 },
+                    { rank: '4등', amount: 2000, weight: 28 },
+                    { rank: '5등', amount: 1000, weight: 50 }
+                ],
+                winChance: 0.42
+            },
+            pig: {
+                id: 'pig',
+                name: '황금돼지 복권',
+                price: 5000,
+                maxPrize: 200000,
+                mode: 'luckyNumber',
+                ruleText: '나의 숫자가 행운의 숫자와 일치하면 아래 당첨금 획득!',
+                themeBorder: 'border-amber-500',
+                headerGradient: 'from-amber-500 via-orange-500 to-amber-600',
+                prizes: [
+                    { rank: '1등', amount: 200000, weight: 1 },
+                    { rank: '2등', amount: 50000, weight: 5 },
+                    { rank: '3등', amount: 10000, weight: 14 },
+                    { rank: '4등', amount: 4000, weight: 30 },
+                    { rank: '5등', amount: 2000, weight: 50 }
+                ],
+                winChance: 0.40
+            },
+            jackpot: {
+                id: 'jackpot',
+                name: '슈퍼 잭팟 777',
+                price: 30000,
+                maxPrize: 1000000,
+                mode: 'rowMatch',
+                ruleText: '가로 1줄(게임 1~3)에 같은 그림 3개가 나오면 해당 줄 당첨!',
+                themeBorder: 'border-purple-600',
+                headerGradient: 'from-indigo-700 via-purple-600 to-pink-600',
+                symbols: ['7️⃣', '💰', '👑', '💎', '🔥', '⚡', '🍀'],
+                prizes: [
+                    { rank: '1등', amount: 1000000, weight: 2 },
+                    { rank: '2등', amount: 300000, weight: 6 },
+                    { rank: '3등', amount: 100000, weight: 16 },
+                    { rank: '4등', amount: 50000, weight: 32 },
+                    { rank: '5등', amount: 30000, weight: 44 }
+                ],
+                winChance: 0.38
+            }
+        };
+
+        let state = {
+            balance: 10000,
+            goalAmount: 1000000,
+            isRunning: false,
+            isCompleted: false,
+            startTime: 0,
+            elapsedMs: 0,
+            timerInterval: null,
+            currentType: 'clover',
+            tickets: [], // 책상 위에 놓인 다중 복권 객체 배열
+            nextTicketId: 1,
+            topZIndex: 10,
+            isScratching: false,
+            activePointerId: null,
+            draggingTicket: null, // 현재 드래그로 위치 이동 중인 복권
+            stats: {
+                totalCount: 0,
+                winCount: 0,
+                maxWin: 0
+            },
+            history: []
+        };
+
+        const deskBoard = document.getElementById('desk-board');
+        const coinCursor = document.getElementById('coin-cursor');
+        const MAX_DESK_TICKETS = 12;
+
+        /**
+         * ==========================================
+         * 4. 스피드런 타이머 & UI 업데이트 & 오른쪽 창 탭 전환
+         * ==========================================
+         */
+        function formatDuration(ms) {
+            const totalSeconds = Math.floor(ms / 1000);
+            const minutes = Math.floor(totalSeconds / 60);
+            const seconds = totalSeconds % 60;
+            const centiseconds = Math.floor((ms % 1000) / 10);
+            return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}.${String(centiseconds).padStart(2, '0')}`;
+        }
+
+        function updateTimerDisplay() {
+            if (state.isRunning && !state.isCompleted) {
+                state.elapsedMs = performance.now() - state.startTime;
+            }
+            document.getElementById('speedrun-timer').textContent = formatDuration(state.elapsedMs);
+        }
+
+        function startSpeedrunGame() {
+            document.getElementById('start-modal').classList.add('hidden');
+            sound.init();
+            sound.playBuy();
+
+            state.isRunning = true;
+            state.isCompleted = false;
+            state.startTime = performance.now();
+            state.elapsedMs = 0;
+
+            if (state.timerInterval) clearInterval(state.timerInterval);
+            state.timerInterval = setInterval(updateTimerDisplay, 30);
+            showToast('⏱️ 타이머 시작! 100만원을 향해 달려보세요!');
+        }
+
+        function resetSpeedrunGame() {
+            if (state.timerInterval) {
+                clearInterval(state.timerInterval);
+                state.timerInterval = null;
+            }
+
+            // 책상 위 복권 모두 제거
+            state.tickets.forEach(t => t.el.remove());
+            state.tickets = [];
+            state.nextTicketId = 1;
+            state.balance = 10000;
+            state.isRunning = false;
+            state.isCompleted = false;
+            state.elapsedMs = 0;
+            state.stats = { totalCount: 0, winCount: 0, maxWin: 0 };
+            state.history = [];
+
+            document.getElementById('clear-modal').classList.add('hidden');
+            document.getElementById('gameover-modal').classList.add('hidden');
+            document.getElementById('start-modal').classList.remove('hidden');
+
+            updateTimerDisplay();
+            updateBalanceUI();
+            updateStatsUI();
+            updateDeskStatusUI();
+            renderHistory();
+        }
+
+        function checkBankruptcy() {
+            if (state.isCompleted || !state.isRunning) return;
+            const hasUnrevealedTickets = state.tickets.some(t => !t.isRevealed);
+            // 잔액이 0원(또는 최소 복권 가격 1,000원 미만)이고 책상에 긁지 않은 복권도 없을 때 파산 처리
+            if (state.balance < 1000 && !hasUnrevealedTickets) {
+                state.isCompleted = true;
+                state.isRunning = false;
+                if (state.timerInterval) {
+                    clearInterval(state.timerInterval);
+                    state.timerInterval = null;
+                }
+                state.elapsedMs = performance.now() - state.startTime;
+                updateTimerDisplay();
+
+                document.getElementById('gameover-time-result').textContent = formatDuration(state.elapsedMs);
+                document.getElementById('gameover-tickets-result').textContent = `${state.stats.totalCount}장`;
+                document.getElementById('gameover-modal').classList.remove('hidden');
+                sound.playLose();
+            }
+        }
+
+        function checkGoalAchieved() {
+            if (state.isCompleted || state.balance < state.goalAmount) return;
+
+            state.isCompleted = true;
+            state.isRunning = false;
+            if (state.timerInterval) {
+                clearInterval(state.timerInterval);
+                state.timerInterval = null;
+            }
+            state.elapsedMs = performance.now() - state.startTime;
+            updateTimerDisplay();
+
+            document.getElementById('clear-time-result').textContent = formatDuration(state.elapsedMs);
+            document.getElementById('clear-tickets-result').textContent = `${state.stats.totalCount}장`;
+            document.getElementById('clear-balance-result').textContent = formatMoney(state.balance);
+            document.getElementById('clear-modal').classList.remove('hidden');
+
+            sound.playWin(true);
+            if (typeof confetti === 'function') {
+                confetti({ particleCount: 160, spread: 90, origin: { y: 0.5 } });
+            }
+        }
+
+        function formatMoney(amount) {
+            return amount.toLocaleString('ko-KR') + '원';
+        }
+
+        function switchRightTab(tab) {
+            const shopPanel = document.getElementById('panel-shop');
+            const recordsPanel = document.getElementById('panel-records');
+            const shopBtn = document.getElementById('right-tab-shop');
+            const recordsBtn = document.getElementById('right-tab-records');
+
+            if (tab === 'shop') {
+                shopPanel.classList.remove('hidden');
+                recordsPanel.classList.add('hidden');
+                shopBtn.className = 'py-2.5 px-3 rounded-xl font-bold text-xs sm:text-sm flex items-center justify-center gap-2 bg-amber-500 text-slate-950 shadow transition';
+                recordsBtn.className = 'py-2.5 px-3 rounded-xl font-bold text-xs sm:text-sm flex items-center justify-center gap-2 text-slate-400 hover:text-white transition';
+            } else {
+                shopPanel.classList.add('hidden');
+                recordsPanel.classList.remove('hidden');
+                recordsBtn.className = 'py-2.5 px-3 rounded-xl font-bold text-xs sm:text-sm flex items-center justify-center gap-2 bg-amber-500 text-slate-950 shadow transition';
+                shopBtn.className = 'py-2.5 px-3 rounded-xl font-bold text-xs sm:text-sm flex items-center justify-center gap-2 text-slate-400 hover:text-white transition';
+            }
+        }
+
+        function showToast(msg, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            const bgClass = type === 'win' ? 'bg-amber-500 text-slate-950' : 
+                            type === 'error' ? 'bg-rose-600 text-white' : 'bg-slate-800 text-white border border-slate-600';
+            
+            toast.className = `${bgClass} px-4 py-2.5 rounded-full shadow-xl text-xs sm:text-sm font-bold flex items-center gap-2 transition-all duration-300 transform translate-y-[-10px] opacity-0`;
+            toast.innerHTML = `<span>${msg}</span>`;
+            container.appendChild(toast);
+
+            requestAnimationFrame(() => {
+                toast.classList.remove('translate-y-[-10px]', 'opacity-0');
+            });
+
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-y-[-10px]');
+                setTimeout(() => toast.remove(), 300);
+            }, 2200);
+        }
+
+        function updateBalanceUI() {
+            document.getElementById('balance-display').textContent = formatMoney(state.balance);
+        }
+
+        function updateStatsUI() {
+            document.getElementById('stat-count').textContent = `${state.stats.totalCount}회`;
+            document.getElementById('scratched-count-display').textContent = `${state.stats.totalCount}장`;
+            const rate = state.stats.totalCount === 0 ? 0 : Math.round((state.stats.winCount / state.stats.totalCount) * 100);
+            document.getElementById('stat-winrate').textContent = `${rate}%`;
+            document.getElementById('stat-maxwin').textContent = formatMoney(state.stats.maxWin);
+        }
+
+        function renderPaytable() {
+            const config = TICKET_CONFIGS[state.currentType];
+            document.getElementById('paytable-title').textContent = config.name;
+            const list = document.getElementById('paytable-list');
+            list.innerHTML = config.prizes.map(p => `
+                <div class="flex justify-between items-center py-1.5 px-2.5 rounded-lg bg-slate-900/90 border border-slate-700/70">
+                    <span class="font-bold ${p.rank === '1등' ? 'text-rose-400' : 'text-slate-400'}">${p.rank}</span>
+                    <span class="font-bold text-slate-200">${formatMoney(p.amount)}</span>
+                </div>
+            `).join('');
+        }
+
+        function renderHistory() {
+            const list = document.getElementById('history-list');
+            if (state.history.length === 0) {
+                list.innerHTML = `
+                    <div class="text-center py-10 text-slate-400 text-xs">
+                        아직 긁은 복권 기록이 없습니다.<br>판매점에서 복권을 사서 긁어보세요!
+                    </div>`;
+                return;
+            }
+
+            list.innerHTML = state.history.map(item => `
+                <div class="flex items-center justify-between p-2.5 rounded-xl border ${item.winAmount > 0 ? 'bg-amber-950/40 border-amber-500/40' : 'bg-slate-900/80 border-slate-700/70'} text-xs">
+                    <div class="flex items-center gap-2">
+                        <span class="text-base">${item.icon}</span>
+                        <div>
+                            <div class="font-bold text-slate-200">${item.name}</div>
+                            <div class="text-[10px] text-slate-500">${item.time}</div>
+                        </div>
+                    </div>
+                    <div class="text-right">
+                        ${item.winAmount > 0 
+                            ? `<span class="font-bold text-amber-400 text-sm">+${formatMoney(item.winAmount)}</span><span class="block text-[10px] text-amber-300/80 font-medium">당첨!</span>` 
+                            : `<span class="font-medium text-slate-500">다음 기회에</span>`
+                        }
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function clearHistory() {
+            state.history = [];
+            renderHistory();
+            showToast('최근 기록이 초기화되었습니다.');
+        }
+
+        function toggleSound() {
+            sound.muted = !sound.muted;
+            const icon = document.getElementById('sound-icon');
+            if (sound.muted) {
+                icon.className = 'fa-solid fa-volume-xmark text-rose-400';
+                showToast('효과음이 꺼졌습니다.');
+            } else {
+                icon.className = 'fa-solid fa-volume-high';
+                sound.playBuy();
+                showToast('효과음이 켜졌습니다.');
+            }
+        }
+
+        /**
+         * ==========================================
+         * 5. 복권 결과 데이터 생성 알고리즘
+         * ==========================================
+         */
+        function pickWeightedPrize(prizes) {
+            const totalWeight = prizes.reduce((sum, p) => sum + p.weight, 0);
+            let r = Math.random() * totalWeight;
+            for (const p of prizes) {
+                if (r < p.weight) return p.amount;
+                r -= p.weight;
+            }
+            return prizes[prizes.length - 1].amount;
+        }
+
+        function generateTicketOutcome(config) {
+            const isWin = Math.random() < config.winChance;
+            const winAmount = isWin ? pickWeightedPrize(config.prizes) : 0;
+
+            if (config.mode === 'match3') {
+                const cells = [];
+                if (isWin) {
+                    const winSymbol = config.symbols[Math.floor(Math.random() * config.symbols.length)];
+                    for (let i = 0; i < 3; i++) {
+                        cells.push({ symbol: winSymbol, prize: winAmount, isWinningCell: true });
+                    }
+                    const otherSymbols = config.symbols.filter(s => s !== winSymbol);
+                    const counts = {};
+                    while (cells.length < 6) {
+                        const s = otherSymbols[Math.floor(Math.random() * otherSymbols.length)];
+                        if ((counts[s] || 0) < 2) {
+                            counts[s] = (counts[s] || 0) + 1;
+                            const fakePrize = config.prizes[Math.floor(Math.random() * config.prizes.length)].amount;
+                            cells.push({ symbol: s, prize: fakePrize, isWinningCell: false });
+                        }
+                    }
+                } else {
+                    const counts = {};
+                    while (cells.length < 6) {
+                        const s = config.symbols[Math.floor(Math.random() * config.symbols.length)];
+                        if ((counts[s] || 0) < 2) {
+                            counts[s] = (counts[s] || 0) + 1;
+                            const fakePrize = config.prizes[Math.floor(Math.random() * config.prizes.length)].amount;
+                            cells.push({ symbol: s, prize: fakePrize, isWinningCell: false });
+                        }
+                    }
+                }
+                cells.sort(() => Math.random() - 0.5);
+                return { mode: 'match3', isWin, winAmount, cells };
+            }
+
+            if (config.mode === 'luckyNumber') {
+                const luckyNums = [];
+                while (luckyNums.length < 2) {
+                    const n = Math.floor(Math.random() * 45) + 1;
+                    if (!luckyNums.includes(n)) luckyNums.push(n);
+                }
+
+                const myCells = [];
+                const usedNums = new Set(luckyNums);
+                const winIndex = isWin ? Math.floor(Math.random() * 6) : -1;
+
+                for (let i = 0; i < 6; i++) {
+                    if (i === winIndex) {
+                        const matchedNum = luckyNums[Math.floor(Math.random() * luckyNums.length)];
+                        myCells.push({ num: matchedNum, prize: winAmount, isWinningCell: true });
+                    } else {
+                        let n;
+                        do {
+                            n = Math.floor(Math.random() * 45) + 1;
+                        } while (usedNums.has(n));
+                        usedNums.add(n);
+                        const fakePrize = config.prizes[Math.floor(Math.random() * config.prizes.length)].amount;
+                        myCells.push({ num: n, prize: fakePrize, isWinningCell: false });
+                    }
+                }
+                return { mode: 'luckyNumber', isWin, winAmount, luckyNums, myCells };
+            }
+
+            if (config.mode === 'rowMatch') {
+                const rows = [];
+                const winRowIdx = isWin ? Math.floor(Math.random() * 3) : -1;
+
+                for (let r = 0; r < 3; r++) {
+                    if (r === winRowIdx) {
+                        const winSym = config.symbols[Math.floor(Math.random() * config.symbols.length)];
+                        rows.push({
+                            symbols: [winSym, winSym, winSym],
+                            prize: winAmount,
+                            isWinningRow: true
+                        });
+                    } else {
+                        let s1 = config.symbols[Math.floor(Math.random() * config.symbols.length)];
+                        let s2 = config.symbols[Math.floor(Math.random() * config.symbols.length)];
+                        let s3;
+                        do {
+                            s3 = config.symbols[Math.floor(Math.random() * config.symbols.length)];
+                        } while (s1 === s2 && s2 === s3);
+
+                        const fakePrize = config.prizes[Math.floor(Math.random() * config.prizes.length)].amount;
+                        rows.push({
+                            symbols: [s1, s2, s3],
+                            prize: fakePrize,
+                            isWinningRow: false
+                        });
+                    }
+                }
+                return { mode: 'rowMatch', isWin, winAmount, rows };
+            }
+        }
+
+        /**
+         * ==========================================
+         * 6. 다중 복권 카드 생성 & 책상 배치 관리
+         * ==========================================
+         */
+        function buildPrizeGridHTML(ticketId, outcome) {
+            if (outcome.mode === 'match3') {
+                return `
+                    <div class="grid grid-cols-3 gap-1.5 w-full h-full">
+                        ${outcome.cells.map((cell) => `
+                            <div data-win="${cell.isWinningCell}" class="rounded-lg border border-slate-200 bg-white flex flex-col items-center justify-center p-1 shadow-sm transition-all">
+                                <span class="text-xl sm:text-2xl leading-none mb-0.5">${cell.symbol}</span>
+                                <span class="text-[10px] font-bold text-slate-700">${formatMoney(cell.prize)}</span>
+                            </div>
+                        `).join('')}
+                    </div>
+                `;
+            } else if (outcome.mode === 'luckyNumber') {
+                return `
+                    <div class="flex flex-col h-full justify-between gap-1.5">
+                        <div class="bg-amber-100/90 border border-amber-300 rounded-lg px-2 py-1 flex items-center justify-between">
+                            <span class="text-[10px] font-extrabold text-amber-800 flex items-center gap-1">
+                                <i class="fa-solid fa-star text-amber-500"></i> 행운숫자
+                            </span>
+                            <div class="flex gap-1.5">
+                                ${outcome.luckyNums.map(n => `
+                                    <span class="w-6 h-6 rounded-full bg-amber-500 text-white font-display text-xs flex items-center justify-center shadow-sm">${n}</span>
+                                `).join('')}
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-3 gap-1 flex-1">
+                            ${outcome.myCells.map((cell) => `
+                                <div data-win="${cell.isWinningCell}" class="rounded-md border border-slate-200 bg-white flex flex-col items-center justify-center p-0.5 shadow-sm">
+                                    <span class="font-display text-base text-slate-800 leading-none">${cell.num}</span>
+                                    <span class="text-[9px] font-bold text-slate-500">${formatMoney(cell.prize)}</span>
+                                </div>
+                            `).join('')}
+                        </div>
+                    </div>
+                `;
+            } else if (outcome.mode === 'rowMatch') {
+                return `
+                    <div class="flex flex-col justify-between h-full gap-1">
+                        ${outcome.rows.map((row, idx) => `
+                            <div data-win="${row.isWinningRow}" class="flex-1 rounded-lg border border-slate-200 bg-white px-2 flex items-center justify-between shadow-sm">
+                                <span class="text-[9px] font-extrabold text-purple-600 bg-purple-50 px-1 py-0.5 rounded">G${idx + 1}</span>
+                                <div class="flex items-center gap-1.5 text-lg">
+                                    <span>${row.symbols[0]}</span>
+                                    <span>${row.symbols[1]}</span>
+                                    <span>${row.symbols[2]}</span>
+                                </div>
+                                <span class="text-[11px] font-extrabold text-slate-800">${formatMoney(row.prize)}</span>
+                            </div>
+                        `).join('')}
+                    </div>
+                `;
+            }
+            return '';
+        }
+
+        function initTicketCanvas(ticket) {
+            const canvas = ticket.canvas;
+            const container = ticket.scratchContainer;
+            const rect = container.getBoundingClientRect();
+            const dpr = window.devicePixelRatio || 1;
+
+            canvas.classList.remove('revealing');
+            canvas.width = Math.max(1, Math.round(rect.width * dpr));
+            canvas.height = Math.max(1, Math.round(rect.height * dpr));
+            canvas.style.opacity = '1';
+            canvas.style.pointerEvents = 'auto';
+
+            const ctx = canvas.getContext('2d', { willReadFrequently: true });
+            ticket.ctx = ctx;
+
+            ctx.save();
+            ctx.scale(dpr, dpr);
+
+            const grad = ctx.createLinearGradient(0, 0, rect.width, rect.height);
+            grad.addColorStop(0, '#cbd5e1');
+            grad.addColorStop(0.3, '#94a3b8');
+            grad.addColorStop(0.55, '#e2e8f0');
+            grad.addColorStop(0.8, '#94a3b8');
+            grad.addColorStop(1, '#cbd5e1');
+
+            ctx.fillStyle = grad;
+            ctx.fillRect(0, 0, rect.width, rect.height);
+
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.3)';
+            ctx.lineWidth = 2;
+            for (let i = -rect.height; i < rect.width + rect.height; i += 14) {
+                ctx.beginPath();
+                ctx.moveTo(i, 0);
+                ctx.lineTo(i - rect.height, rect.height);
+                ctx.stroke();
+            }
+
+            ctx.fillStyle = 'rgba(51, 65, 85, 0.72)';
+            ctx.font = 'bold 13px "Noto Sans KR", sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('🪙 동전으로 긁으세요 🪙', rect.width / 2, rect.height / 2);
+
+            ctx.restore();
+        }
+
+        function bringTicketToFront(ticket) {
+            state.topZIndex++;
+            ticket.el.style.zIndex = state.topZIndex;
+            state.currentType = ticket.type;
+            renderPaytable();
+        }
+
+        function updateDeskStatusUI() {
+            const count = state.tickets.length;
+            document.getElementById('desk-count-badge').textContent = `${count}장`;
+            if (count === 0) {
+                coinCursor.style.display = 'none';
+            }
+        }
+
+        function createTicketOnDesk(type, customX = null, customY = null, customRot = null) {
+            const config = TICKET_CONFIGS[type];
+            const outcome = generateTicketOutcome(config);
+            const id = state.nextTicketId++;
+            state.topZIndex++;
+
+            const boardRect = deskBoard.getBoundingClientRect();
+            const cardW = window.innerWidth >= 640 ? 300 : 270;
+            const cardH = 290;
+
+            const maxX = Math.max(12, boardRect.width - cardW - 12);
+            const maxY = Math.max(12, boardRect.height - cardH - 12);
+
+            const posX = customX !== null ? customX : Math.floor(16 + Math.random() * Math.max(10, maxX - 16));
+            const posY = customY !== null ? customY : Math.floor(16 + Math.random() * Math.max(10, maxY - 16));
+            const rot = customRot !== null ? customRot : Number(((Math.random() - 0.5) * 6).toFixed(1));
+
+            const el = document.createElement('div');
+            el.className = `desk-ticket border-2 ${config.themeBorder} overflow-hidden`;
+            el.style.left = `${posX}px`;
+            el.style.top = `${posY}px`;
+            el.style.zIndex = state.topZIndex;
+            el.style.transform = `rotate(${rot}deg)`;
+
+            const iconMap = { clover: '🍀', pig: '🐷', jackpot: '🎰' };
+
+            el.innerHTML = `
+                <!-- 상단 드래그 핸들 겸 복권 헤더 -->
+                <div class="ticket-drag-handle bg-gradient-to-r ${config.headerGradient} text-white px-3 py-2 flex items-center justify-between">
+                    <div class="flex items-center gap-1.5 pointer-events-none">
+                        <span class="text-base">${iconMap[type]}</span>
+                        <div>
+                            <div class="font-display text-sm leading-tight tracking-wide">${config.name}</div>
+                            <div class="text-[10px] text-white/85">최고 ${formatMoney(config.maxPrize)}</div>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-1.5">
+                        <span class="ticket-percent text-[10px] font-mono bg-black/25 px-1.5 py-0.5 rounded font-bold pointer-events-none">0%</span>
+                        <button type="button" class="close-ticket-btn w-6 h-6 rounded-full bg-black/25 hover:bg-black/45 text-white text-xs flex items-center justify-center transition" title="책상에서 치우기">
+                            <i class="fa-solid fa-xmark"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 스크래치 본문 -->
+                <div class="p-2.5 bg-slate-50">
+                    <div class="scratch-container relative w-full h-[168px] rounded-xl overflow-hidden border border-slate-300 bg-white shadow-inner">
+                        <div class="prize-grid w-full h-full p-2 bg-gradient-to-b from-amber-50/40 to-white" style="visibility: hidden;">
+                            ${buildPrizeGridHTML(id, outcome)}
+                        </div>
+                        <canvas class="scratch-canvas absolute inset-0 w-full h-full z-10"></canvas>
+                    </div>
+
+                    <!-- 하단 상태 / 결과 한줄 바 -->
+                    <div class="ticket-footer mt-2 flex items-center justify-between text-[11px] min-h-[24px]">
+                        <span class="text-slate-500 font-medium truncate">${config.ruleText.split('!')[0]}</span>
+                        <button type="button" class="instant-reveal-btn shrink-0 ml-1 bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold px-2 py-0.5 rounded text-[10px] transition">
+                            즉시공개
+                        </button>
+                    </div>
+                </div>
+            `;
+
+            deskBoard.appendChild(el);
+
+            const ticketObj = {
+                id,
+                type,
+                config,
+                outcome,
+                el,
+                x: posX,
+                y: posY,
+                rot,
+                isRevealed: false,
+                lastPoint: null,
+                checkThrottle: 0,
+                scratchContainer: el.querySelector('.scratch-container'),
+                prizeGrid: el.querySelector('.prize-grid'),
+                canvas: el.querySelector('.scratch-canvas'),
+                percentEl: el.querySelector('.ticket-percent'),
+                footerEl: el.querySelector('.ticket-footer'),
+                ctx: null
+            };
+
+            // 은박지 먼저 덮은 뒤 당첨 그리드 표시 (미리 보임 방지)
+            initTicketCanvas(ticketObj);
+            ticketObj.prizeGrid.style.visibility = 'visible';
+
+            // 복권 클릭 시 맨 앞으로 가져오기
+            el.addEventListener('pointerdown', () => {
+                bringTicketToFront(ticketObj);
+            });
+
+            // 닫기(치우기) 버튼
+            el.querySelector('.close-ticket-btn').addEventListener('pointerdown', (e) => {
+                e.stopPropagation();
+            });
+            el.querySelector('.close-ticket-btn').addEventListener('click', (e) => {
+                e.stopPropagation();
+                removeTicketFromDesk(ticketObj.id);
+            });
+
+            // 개별 즉시공개 버튼
+            el.querySelector('.instant-reveal-btn').addEventListener('pointerdown', (e) => {
+                e.stopPropagation();
+            });
+            el.querySelector('.instant-reveal-btn').addEventListener('click', (e) => {
+                e.stopPropagation();
+                revealSingleTicket(ticketObj);
+            });
+
+            // 상단 바 드래그로 복권 위치 이동
+            const dragHandle = el.querySelector('.ticket-drag-handle');
+            dragHandle.addEventListener('pointerdown', (e) => {
+                if (e.target.closest('.close-ticket-btn')) return;
+                if (e.pointerType === 'mouse' && e.button !== 0) return;
+                e.preventDefault();
+                e.stopPropagation();
+
+                bringTicketToFront(ticketObj);
+                el.classList.add('is-dragging');
+                state.draggingTicket = {
+                    ticket: ticketObj,
+                    pointerId: e.pointerId,
+                    startClientX: e.clientX,
+                    startClientY: e.clientY,
+                    origX: ticketObj.x,
+                    origY: ticketObj.y
+                };
+            });
+
+            state.tickets.push(ticketObj);
+            updateDeskStatusUI();
+            return ticketObj;
+        }
+
+        function removeTicketFromDesk(ticketId) {
+            const idx = state.tickets.findIndex(t => t.id === ticketId);
+            if (idx === -1) return;
+            const [removed] = state.tickets.splice(idx, 1);
+            removed.el.remove();
+            updateDeskStatusUI();
+            checkBankruptcy();
+        }
+
+        function buyTicketsToDesk(type, count = 1, isFreeInitial = false) {
+            const config = TICKET_CONFIGS[type];
+            const totalCost = config.price * count;
+
+            if (!isFreeInitial && state.balance < totalCost) {
+                showToast(`잔액이 부족합니다! (${formatMoney(totalCost)} 필요)`, 'error');
+                return;
+            }
+
+            const availableSlots = MAX_DESK_TICKETS - state.tickets.length;
+            if (availableSlots <= 0) {
+                showToast(`책상이 꽉 찼습니다! (최대 ${MAX_DESK_TICKETS}장) 다 깐 복권을 치워주세요.`, 'error');
+                return;
+            }
+
+            const actualCount = Math.min(count, availableSlots);
+            const actualCost = config.price * actualCount;
+
+            if (!isFreeInitial) {
+                state.balance -= actualCost;
+                sound.playBuy();
+            }
+
+            state.currentType = type;
+            updateBalanceUI();
+            renderPaytable();
+
+            // 여러 장을 살짝 부채꼴/계단식으로 자연스럽게 책상에 배치
+            const boardRect = deskBoard.getBoundingClientRect();
+            const cardW = window.innerWidth >= 640 ? 300 : 270;
+            const cardH = 290;
+            const baseX = Math.floor(20 + Math.random() * Math.max(10, boardRect.width - cardW - 110));
+            const baseY = Math.floor(20 + Math.random() * Math.max(10, boardRect.height - cardH - 90));
+
+            for (let i = 0; i < actualCount; i++) {
+                const offsetX = Math.min(boardRect.width - cardW - 10, baseX + i * 26);
+                const offsetY = Math.min(boardRect.height - cardH - 10, baseY + i * 22);
+                const rot = Number(((i - (actualCount - 1) / 2) * 3.5 + (Math.random() - 0.5) * 2).toFixed(1));
+                createTicketOnDesk(type, Math.max(8, offsetX), Math.max(8, offsetY), rot);
+            }
+
+            if (!isFreeInitial) {
+                if (actualCount < count) {
+                    showToast(`책상 공간 제한으로 ${actualCount}장만 구매해 책상에 올렸습니다!`);
+                } else {
+                    showToast(`🎫 [${config.name}] ${actualCount}장을 책상에 펼쳤습니다!`);
+                }
+            }
+        }
+
+        function buyBundleStarter() {
+            buyTicketsToDesk('clover', 3, false);
+        }
+
+        function arrangeTicketsNicely() {
+            if (state.tickets.length === 0) {
+                showToast('정렬할 복권이 책상에 없습니다.');
+                return;
+            }
+            const boardRect = deskBoard.getBoundingClientRect();
+            const cardW = window.innerWidth >= 640 ? 300 : 270;
+            const cardH = 290;
+            const gap = 14;
+            const cols = Math.max(1, Math.floor((boardRect.width - gap) / (cardW + gap)));
+
+            state.tickets.forEach((ticket, index) => {
+                const col = index % cols;
+                const row = Math.floor(index / cols);
+                const x = Math.min(Math.max(10, boardRect.width - cardW - 10), gap + col * (cardW + gap));
+                const y = Math.min(Math.max(10, boardRect.height - cardH - 10), gap + row * (cardH + gap));
+
+                ticket.x = x;
+                ticket.y = y;
+                ticket.rot = 0;
+                ticket.el.style.transition = 'left 0.28s ease, top 0.28s ease, transform 0.28s ease';
+                ticket.el.style.left = `${x}px`;
+                ticket.el.style.top = `${y}px`;
+                ticket.el.style.transform = 'rotate(0deg)';
+
+                setTimeout(() => {
+                    ticket.el.style.transition = 'box-shadow 0.2s ease, transform 0.15s ease';
+                }, 300);
+            });
+            showToast('✨ 책상 위 복권을 가지런히 정렬했습니다!');
+        }
+
+        function revealAllTicketsOnDesk() {
+            const unrevealed = state.tickets.filter(t => !t.isRevealed);
+            if (unrevealed.length === 0) {
+                showToast('긁지 않은 복권이 없습니다.');
+                return;
+            }
+            unrevealed.forEach(t => revealSingleTicket(t));
+        }
+
+        function clearRevealedTickets() {
+            const revealedCount = state.tickets.filter(t => t.isRevealed).length;
+            if (revealedCount === 0) {
+                showToast('아직 확인이 끝난 복권이 없습니다.');
+                return;
+            }
+            state.tickets = state.tickets.filter(t => {
+                if (t.isRevealed) {
+                    t.el.remove();
+                    return false;
+                }
+                return true;
+            });
+            updateDeskStatusUI();
+            showToast(`🧹 다 긁은 복권 ${revealedCount}장을 깔끔하게 치웠습니다!`);
+        }
+
+        /**
+         * ==========================================
+         * 7. 다중 복권 동시 스크래치 & 결과 공개 로직
+         * ==========================================
+         */
+        function scratchTicketAtClientPos(ticket, clientX, clientY) {
+            if (!ticket || ticket.isRevealed) return false;
+
+            const rect = ticket.canvas.getBoundingClientRect();
+            const rawX = clientX - rect.left;
+            const rawY = clientY - rect.top;
+            const isInside = rawX >= 0 && rawX <= rect.width && rawY >= 0 && rawY <= rect.height;
+
+            if (!isInside) {
+                ticket.lastPoint = null;
+                return false;
+            }
+
+            const dpr = window.devicePixelRatio || 1;
+            const ctx = ticket.ctx;
+            ctx.save();
+            ctx.scale(dpr, dpr);
+            ctx.globalCompositeOperation = 'destination-out';
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+            ctx.lineWidth = 34;
+
+            ctx.beginPath();
+            if (ticket.lastPoint) {
+                ctx.moveTo(ticket.lastPoint.x, ticket.lastPoint.y);
+                ctx.lineTo(rawX, rawY);
+            } else {
+                ctx.arc(rawX, rawY, 17, 0, Math.PI * 2);
+            }
+            ctx.stroke();
+            ctx.restore();
+
+            ticket.lastPoint = { x: rawX, y: rawY };
+
+            ticket.checkThrottle++;
+            if (ticket.checkThrottle % 7 === 0) {
+                calculateTicketScratchPercent(ticket);
+            }
+            return true;
+        }
+
+        function calculateTicketScratchPercent(ticket) {
+            if (ticket.isRevealed) return;
+
+            const width = ticket.canvas.width;
+            const height = ticket.canvas.height;
+            if (width === 0 || height === 0) return;
+
+            const imageData = ticket.ctx.getImageData(0, 0, width, height);
+            const data = imageData.data;
+            let transparentPixels = 0;
+            const step = 16;
+
+            for (let i = 3; i < data.length; i += 4 * step) {
+                if (data[i] < 128) {
+                    transparentPixels++;
+                }
+            }
+
+            const totalSampled = data.length / (4 * step);
+            const percent = Math.min(100, Math.round((transparentPixels / totalSampled) * 100));
+            ticket.percentEl.textContent = `${percent}%`;
+
+            if (percent >= 56) {
+                revealSingleTicket(ticket);
+            }
+        }
+
+        function revealSingleTicket(ticket) {
+            if (!ticket || ticket.isRevealed) return;
+            ticket.isRevealed = true;
+            ticket.lastPoint = null;
+
+            ticket.canvas.classList.add('revealing');
+            ticket.canvas.style.opacity = '0';
+            ticket.canvas.style.pointerEvents = 'none';
+            ticket.percentEl.textContent = '100%';
+
+            const outcome = ticket.outcome;
+            const config = ticket.config;
+
+            state.stats.totalCount++;
+
+            if (outcome.isWin) {
+                state.balance += outcome.winAmount;
+                state.stats.winCount++;
+                if (outcome.winAmount > state.stats.maxWin) {
+                    state.stats.maxWin = outcome.winAmount;
+                }
+
+                ticket.prizeGrid.querySelectorAll('[data-win="true"]').forEach(el => {
+                    el.classList.add('win-cell-highlight');
+                });
+
+                ticket.footerEl.innerHTML = `
+                    <div class="w-full py-1 px-2 rounded-lg bg-gradient-to-r from-amber-400 to-yellow-300 text-amber-950 font-extrabold text-xs flex items-center justify-between shadow-sm">
+                        <span>🎉 당첨 축하!</span>
+                        <span class="text-rose-600 font-display text-sm">+${formatMoney(outcome.winAmount)}</span>
+                    </div>
+                `;
+
+                const isBigWin = outcome.winAmount >= 25000;
+                sound.playWin(isBigWin);
+
+                if (typeof confetti === 'function') {
+                    const rect = ticket.el.getBoundingClientRect();
+                    const originX = (rect.left + rect.width / 2) / window.innerWidth;
+                    const originY = (rect.top + rect.height / 2) / window.innerHeight;
+                    confetti({
+                        particleCount: isBigWin ? 120 : 55,
+                        spread: 65,
+                        origin: { x: Math.max(0.1, Math.min(0.9, originX)), y: Math.max(0.1, Math.min(0.9, originY)) }
+                    });
+                }
+            } else {
+                ticket.footerEl.innerHTML = `
+                    <div class="w-full py-1 px-2 rounded-lg bg-slate-200 text-slate-600 font-bold text-[11px] flex items-center justify-between">
+                        <span>😢 꽝! 다음 기회에</span>
+                        <span class="text-[10px] text-slate-400">우측 상단 X로 치우기</span>
+                    </div>
+                `;
+                sound.playLose();
+            }
+
+            const now = new Date();
+            const timeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}:${String(now.getSeconds()).padStart(2, '0')}`;
+            const iconMap = { clover: '🍀', pig: '🐷', jackpot: '🎰' };
+
+            state.history.unshift({
+                name: config.name,
+                icon: iconMap[config.id],
+                winAmount: outcome.winAmount,
+                time: timeStr
+            });
+            if (state.history.length > 40) state.history.pop();
+
+            updateBalanceUI();
+            updateStatsUI();
+            renderHistory();
+            checkGoalAchieved();
+            checkBankruptcy();
+        }
+
+        /**
+         * ==========================================
+         * 8. 전역 포인터(마우스/터치) 트래킹 (드래그 이동 + 연속 다중 긁기)
+         * ==========================================
+         */
+        function getTopUnrevealedTicketAt(clientX, clientY) {
+            const unrevealed = state.tickets
+                .filter(t => !t.isRevealed)
+                .sort((a, b) => (parseInt(b.el.style.zIndex || 0) - parseInt(a.el.style.zIndex || 0)));
+
+            for (const ticket of unrevealed) {
+                const rect = ticket.canvas.getBoundingClientRect();
+                if (clientX >= rect.left && clientX <= rect.right && clientY >= rect.top && clientY <= rect.bottom) {
+                    return ticket;
+                }
+            }
+            return null;
+        }
+
+        function handleMultiScratchAt(clientX, clientY) {
+            // 현재 커서 위치에 있는 가장 위쪽 미공개 복권을 찾아 긁음 (드래그로 여러 복권 위를 지나가면 연달아 긁힘!)
+            const targetTicket = getTopUnrevealedTicketAt(clientX, clientY);
+            let didScratchAny = false;
+
+            for (const ticket of state.tickets) {
+                if (ticket === targetTicket) {
+                    if (scratchTicketAtClientPos(ticket, clientX, clientY)) {
+                        didScratchAny = true;
+                    }
+                } else {
+                    ticket.lastPoint = null;
+                }
+            }
+
+            if (didScratchAny) {
+                sound.playScratch();
+                spawnFoilParticles(clientX, clientY);
+            }
+        }
+
+        deskBoard.addEventListener('pointerdown', (e) => {
+            if (state.draggingTicket) return;
+            if (e.pointerType === 'mouse' && e.button !== 0) return;
+
+            const targetTicket = getTopUnrevealedTicketAt(e.clientX, e.clientY);
+            if (!targetTicket) return;
+
+            e.preventDefault();
+            sound.init();
+            bringTicketToFront(targetTicket);
+
+            state.isScratching = true;
+            state.activePointerId = e.pointerId;
+            coinCursor.style.display = 'flex';
+            coinCursor.style.left = `${e.clientX}px`;
+            coinCursor.style.top = `${e.clientY}px`;
+            coinCursor.classList.add('scratching');
+
+            handleMultiScratchAt(e.clientX, e.clientY);
+        });
+
+        window.addEventListener('pointermove', (e) => {
+            // 1. 복권 위치 드래그 이동 중인 경우
+            if (state.draggingTicket && e.pointerId === state.draggingTicket.pointerId) {
+                const { ticket, startClientX, startClientY, origX, origY } = state.draggingTicket;
+                const boardRect = deskBoard.getBoundingClientRect();
+                const cardW = ticket.el.offsetWidth;
+                const cardH = ticket.el.offsetHeight;
+
+                const nextX = Math.max(4, Math.min(boardRect.width - cardW - 4, origX + (e.clientX - startClientX)));
+                const nextY = Math.max(4, Math.min(boardRect.height - cardH - 4, origY + (e.clientY - startClientY)));
+
+                ticket.x = nextX;
+                ticket.y = nextY;
+                ticket.el.style.left = `${nextX}px`;
+                ticket.el.style.top = `${nextY}px`;
+                return;
+            }
+
+            // 2. 스크래치 드래그 중인 경우 (화면 밖으로 나갔다 돌아와도 유지)
+            if (state.isScratching && (state.activePointerId === null || e.pointerId === state.activePointerId)) {
+                coinCursor.style.display = 'flex';
+                coinCursor.style.left = `${e.clientX}px`;
+                coinCursor.style.top = `${e.clientY}px`;
+                handleMultiScratchAt(e.clientX, e.clientY);
+                return;
+            }
+
+            // 3. 마우스 호버 시 미공개 복권 스크래치 영역 위라면 동전 커서 표시
+            if (!state.isScratching && e.pointerType === 'mouse') {
+                const hoverTicket = getTopUnrevealedTicketAt(e.clientX, e.clientY);
+                if (hoverTicket) {
+                    coinCursor.style.display = 'flex';
+                    coinCursor.style.left = `${e.clientX}px`;
+                    coinCursor.style.top = `${e.clientY}px`;
+                } else {
+                    coinCursor.style.display = 'none';
+                }
+            }
+        });
+
+        function stopAllPointerActions(e) {
+            if (state.draggingTicket) {
+                if (!e || e.pointerId === undefined || e.pointerId === state.draggingTicket.pointerId) {
+                    const { ticket } = state.draggingTicket;
+                    ticket.el.classList.remove('is-dragging');
+                    ticket.el.style.transform = `rotate(${ticket.rot}deg)`;
+                    state.draggingTicket = null;
+                }
+            }
+
+            if (state.isScratching) {
+                if (!e || state.activePointerId === null || e.pointerId === undefined || e.pointerId === state.activePointerId) {
+                    state.isScratching = false;
+                    state.activePointerId = null;
+                    coinCursor.classList.remove('scratching');
+                    state.tickets.forEach(t => { t.lastPoint = null; });
+
+                    if (e && e.clientX !== undefined && getTopUnrevealedTicketAt(e.clientX, e.clientY)) {
+                        coinCursor.style.display = 'flex';
+                    } else {
+                        coinCursor.style.display = 'none';
+                    }
+                }
+            }
+        }
+
+        window.addEventListener('pointerup', stopAllPointerActions);
+        window.addEventListener('pointercancel', stopAllPointerActions);
+        window.addEventListener('blur', () => stopAllPointerActions());
+
+        /**
+         * ==========================================
+         * 9. 초기 실행 (빈 책상 상태로 시작)
+         * ==========================================
+         */
+        window.addEventListener('DOMContentLoaded', () => {
+            updateBalanceUI();
+            renderPaytable();
+            updateDeskStatusUI();
+        });
+    </script>
+</body>
+</html>
